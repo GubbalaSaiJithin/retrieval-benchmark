@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hybrid Search Benchmark · SciFact</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#172a2a;--muted:#526465;--rule:#c9d1cb;--teal:#086654;--orange:#ad471c}
+body{margin:0;color:var(--ink);background:#faf9f5;font:16px/1.53 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(94%,950px);margin:2rem auto 4rem}
+header{display:flex;justify-content:space-between;font:600 .85rem ui-monospace,monospace;text-transform:uppercase;letter-spacing:.07em;padding:1rem 0;border-bottom:2px solid}
+h1,h2{font-family:Georgia,serif;font-weight:400;line-height:1.04}
+h1{font-size:clamp(2.4rem,6.6vw,4.2rem);letter-spacing:-.05em;margin:2.1rem 0 .4rem}
+h2{font-size:clamp(1.7rem,3vw,2.4rem);margin:.4rem 0 .8rem;letter-spacing:-.03em}
+p{margin:.5rem 0;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:clamp(.72rem,2vw,1rem);text-align:left}
+th,td{border-bottom:1px solid var(--rule);padding:.8rem .35rem;vertical-align:middle}
+thead th{color:var(--muted);font-weight:500;line-height:1.3}
+td{font-variant-numeric:tabular-nums}
+td i{margin-top:.34rem;display:block;width:94%;height:.3rem;background:linear-gradient(to right,var(--teal) var(--pct),#dae2dc var(--pct))}
+#scores{table-layout:fixed;margin:1.8rem 0 1.15rem}
+#scores th:first-child{width:21%}
+.note,footer{font-size:.89rem;max-width:48rem}
+section,footer{border-top:1px solid var(--rule);margin-top:2rem;padding-top:1.9rem}
+.controls{display:flex;gap:.45rem;flex-wrap:wrap;margin:1rem 0}
+button,select{cursor:pointer;padding:.48rem .7rem;border:1px solid var(--rule);background:transparent;color:var(--ink);font:inherit;border-radius:.3rem}
+button[aria-pressed=true]{color:white;background:var(--ink);border-color:var(--ink)}
+button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #5169cf;outline-offset:2px}
+button:disabled{opacity:.5;cursor:default}
+strong{font-weight:650}
+a{color:var(--teal)}
+#delta{font-size:1.08rem}
+.strip{display:flex;height:1.3rem;overflow:hidden;border-radius:.25rem;margin:1.5rem 0 .4rem}
+.win{color:var(--teal)}.loss{color:var(--orange)}.tie{color:var(--muted)}
+.strip .win{background:var(--teal)}.strip .loss{background:var(--orange)}.strip .tie{background:#c9d3ce}
+#legend{display:flex;gap:1.25rem;font-size:.95rem;flex-wrap:wrap}
+#detail{table-layout:fixed}
+#detail td{padding:.49rem .35rem}
+.bottom{display:flex;align-items:center;justify-content:space-between;margin-top:.85rem;gap:.3rem}
+@media(max-width:550px){
+main{margin-top:.3rem}header{font-size:.68rem}
+th,td,#detail td{padding:.6rem .1rem}
+body{font-size:.92rem}
+button,select{font-size:.89rem}
+#legend{gap:.65rem}
+}
+</style>
+</head>
+<body>
+<main>
+<header><span>Information retrieval</span><span>BEIR / SciFact test</span></header>
+<h1>Hybrid search benchmark</h1>
+<p>{{queries}} queries &nbsp;·&nbsp; {{documents}} documents &nbsp;·&nbsp; {{positive}} positive judgments</p>
+<table id="scores" aria-label="Average scores across all queries">
+<thead><tr><th>Method</th><th>nDCG<wbr>@10</th><th>MRR<wbr>@10</th><th>Recall<wbr>@10</th><th>Recall<wbr>@100</th></tr></thead>
+<tbody>{{table}}</tbody>
+</table>
+<p class="note">Higher is better. nDCG rewards relevant documents near the top. MRR uses only the first hit. Recall measures the share of each query’s known relevant documents recovered at the cutoff.</p>
+<section id="comparison" hidden>
+<h2>When does the ranking change?</h2>
+<p>Compare the same queries with BM25 as the baseline.</p>
+<div class="controls" role="group" aria-label="Method to compare">
+<button id="rrf" aria-pressed="true">Hybrid · RRF</button><button id="minilm" aria-pressed="false">MiniLM</button>
+</div>
+<div aria-live="polite">
+<div id="delta"></div>
+<div class="strip" aria-hidden="true"></div>
+<div id="legend"></div>
+</div>
+<p class="note">Changes in nDCG@10, using a paired bootstrap over queries. An interval crossing zero leaves the direction of the average difference uncertain. Similar queries may be correlated.</p>
+<div class="controls">
+<select id="order" aria-label="Query ordering">
+<option value="losers">Largest losses first</option>
+<option value="winners">Largest gains first</option>
+<option value="id">Query ID</option>
+</select>
+<select id="filter" aria-label="Query outcomes">
+<option value="all">All queries</option>
+<option value="1">Improved</option>
+<option value="-1">Worse</option>
+<option value="0">Tied</option>
+</select>
+</div>
+<table id="detail" aria-label="Per-query first relevant ranks and change in nDCG">
+<thead><tr><th>Query ID</th><th>BM25 rank</th><th id="other"></th><th>Δ nDCG@10</th></tr></thead>
+<tbody id="body"></tbody>
+</table>
+<div class="bottom">
+<button id="prev">Previous</button><span id="status" aria-live="polite"></span><button id="next">Next</button>
+</div>
+<p class="note">Ranks show the first known relevant document. A dash means no hit in the top 100. Multiple relevant documents can affect nDCG even when the first hit stays in place. To see the text locally, run <code>python benchmark.py --offline --inspect ID</code> with a query ID from the table.</p>
+</section>
+<footer>
+<p><strong>Scope.</strong> Results measure document retrieval. They cannot establish that a claim is true or that a generated answer is reliable. Unjudged documents count as non-relevant.</p>
+<p><a href="https://huggingface.co/datasets/BeIR/scifact">BEIR SciFact</a> · Thakur et al. (2021), adapted from <a href="https://github.com/allenai/scifact">SciFact</a> by Wadden et al. (2020). Query-level metrics derived from the BEIR release under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p>
+</footer>
+</main>
+<script type="application/json" id="results">{{data}}</script>
+<script>
+const {pairs, rows} = JSON.parse(document.getElementById("results").textContent);
+const el = id => document.getElementById(id);
+const labels = {rrf:"Hybrid", minilm:"MiniLM"};
+const signed = x => (x > 0 ? "+" : "") + x.toFixed(4);
+const count = 8;
+let method = "rrf", start = 0;
+function refresh() {
+  const change = row => row[method+".ndcg@10"] - row["bm25.ndcg@10"];
+  const filter = el("filter").value;
+  const order = el("order").value;
+  const selected = rows.filter(r => filter === "all" || Math.sign(change(r)) === Number(filter));
+  if (order !== "id") selected.sort((a,b) => (order === "winners" ? -1 : 1) * (change(a)-change(b)));
+  el("other").textContent = labels[method] + " rank";
+  el("body").replaceChildren();
+  for (const row of selected.slice(start,start+count)) {
+    const tr = el("body").insertRow();
+    const diff = change(row);
+    for (const v of [row.query_id, row["bm25.first_hit"] ?? "—", row[method+".first_hit"] ?? "—", signed(diff)]) {
+      tr.insertCell().textContent = v;
+    }
+    tr.lastChild.className = diff > 0 ? "win" : diff < 0 ? "loss" : "tie";
+  }
+  el("prev").disabled = start === 0;
+  el("next").disabled = start+count >= selected.length;
+  el("status").textContent = selected.length ? (start+1)+"–"+Math.min(start+count,selected.length)+" of "+selected.length : "No matches";
+}
+function compare(key) {
+  method = key;
+  start = 0;
+  for (const id of Object.keys(labels)) el(id).setAttribute("aria-pressed",String(id===key));
+  const stats = pairs[key+"-bm25"];
+  el("delta").textContent = signed(stats.mean_delta)+" mean Δ nDCG@10 · 95% CI ["+stats.ci95.map(signed).join(", ")+"]";
+  const strip = document.querySelector(".strip");
+  strip.replaceChildren();
+  el("legend").replaceChildren();
+  for (const [type,value] of [["win",stats.wins],["tie",stats.ties],["loss",stats.losses]]) {
+    const bar = document.createElement("span");
+    bar.className = type;
+    bar.style.width = (100*value/rows.length)+"%";
+    strip.appendChild(bar);
+    const label = document.createElement("strong");
+    label.className = type;
+    label.textContent = value+" "+({win:"improved",tie:"tied",loss:"worse"})[type];
+    el("legend").appendChild(label);
+  }
+  refresh();
+}
+if (pairs["rrf-bm25"]) {
+  el("comparison").hidden = false;
+  for (const key of Object.keys(labels)) el(key).onclick = () => compare(key);
+  for (const id of ["filter","order"]) el(id).onchange = () => {start=0;refresh()};
+  el("prev").onclick = () => {start -= count;refresh()};
+  el("next").onclick = () => {start += count;refresh()};
+  compare(method);
+}
+</script>
+</body>
+</html>
