@@ -4,7 +4,11 @@ Does a second search engine help you find evidence, or just change the order of 
 
 The combined search recovered **95.43%** of known relevant documents on average in the first 100 results, compared with **88.59%** for BM25. The advantage was smaller in the first ten positions. On 33 queries the combined ranking actually got worse by nDCG@10.
 
-Open [the interactive HTML report](results/index.html), choose **Download raw file** on GitHub and open it locally. The HTML is self-contained and works offline. You can also inspect [the aggregate measurements](results/summary.json) and [all 300 query rows](results/queries.csv).
+[Try the search playground](https://gubbalasaijithin.github.io/#lab) · [Explore all 300 queries](https://gubbalasaijithin.github.io/search-report.html) · [Case study](https://gubbalasaijithin.github.io/#hybrid-search) · [Portfolio](https://gubbalasaijithin.github.io/)
+
+In the playground, switch between BM25 and Hybrid with three results per search. Hybrid finds a relevant paper for 220 queries, up from 210, but the only relevant paper for query 303 drops from rank 2 to rank 17.
+
+For offline use, open [the interactive HTML report](results/index.html), choose **Download raw file** on GitHub and open the downloaded file in a browser. You can also inspect [the aggregate measurements](results/summary.json) and [all 300 query rows](results/queries.csv).
 
 ![Report showing the three rankers, aggregate scores and query outcomes](results/preview.png)
 
